@@ -85,7 +85,6 @@
   </main>
 </div>
 
-<!-- Load Supabase JS library -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* =========================================================
@@ -93,54 +92,65 @@
    ========================================================= */
 const CONFIG = {
   CLIENT_ID: "1580285320946131178", 
-  CLIENT_SECRET: "OH9dD91ornggZ6NeNRqApp8NfaTxQlw8", // NEEDED FOR FRONTEND EXCHANGE
+  CLIENT_SECRET: "OH9dD91ornggZ6NeNRqApp8NfaTxQlw8", 
   
-  // IMPORTANT: This must be your GitHub Pages URL exactly (no trailing slash)
   REDIRECT_URI: "https://croredev.github.io/verification/", 
   
-  // Get these from https://supabase.com (Create a project -> Settings -> API)
   SUPABASE_URL: "https://mlmjiatcgfkjfwheftah.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_-UKnb02Mv8ml65hm28sdDw_9IV-KvDi"
 };
 
-// Initialize Supabase
-let supabase = null;
-if (CONFIG.SUPABASE_URL !== "https://your-project.supabase.co") {
-  supabase = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+const statusEl = document.getElementById('status');
+const verifyBtn = document.getElementById('verifyBtn');
+
+function showError(msg) {
+  statusEl.textContent = "ERROR: " + msg;
+  statusEl.className = "status show error";
 }
 
-/* =========================================================
-   APP LOGIC
-   ========================================================= */
+// Initialize Supabase safely
+let supabaseClient = null;
+try {
+  supabaseClient = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+} catch (e) {
+  console.warn("Supabase not initialized properly.", e);
+}
+
+// Build Discord URL
+function buildAuthUrl() {
+  if (!CONFIG.CLIENT_ID || CONFIG.CLIENT_ID === "PASTE_CLIENT_ID_HERE") {
+    showError("You forgot to paste your Discord CLIENT_ID in the code!");
+    return "#";
+  }
+  
+  const params = new URLSearchParams({
+    client_id: CONFIG.CLIENT_ID,
+    redirect_uri: CONFIG.REDIRECT_URI,
+    response_type: "code",
+    scope: "identify guilds.join"
+  });
+  
+  const url = "https://discord.com/oauth2/authorize?" + params.toString();
+  console.log("Generated Discord URL:", url); // This shows in console if it works
+  return url;
+}
+
+// Check if we are returning from Discord
 const urlParams = new URLSearchParams(window.location.search);
 const code = urlParams.get('code');
 const error = urlParams.get('error');
 
-const statusEl = document.getElementById('status');
-const verifyBtn = document.getElementById('verifyBtn');
-const heroSection = document.getElementById('heroSection');
-const stepsSection = document.getElementById('stepsSection');
-
-function showStatus(msg, type) {
-  statusEl.textContent = msg;
-  statusEl.className = `status show ${type}`;
-}
-
-// 1. Handle redirect from Discord (The "Callback")
 if (error) {
-  showStatus("Authorization failed: " + error, "error");
+  showError("Discord returned an error: " + error);
   verifyBtn.style.display = 'none';
 } 
 else if (code) {
-  // We have the code! Time to exchange it.
   verifyBtn.style.display = 'none';
   document.querySelector('.hint').style.display = 'none';
-  showStatus("Verifying with Discord... Please wait.", "success");
-  
-  // Clean the URL so refreshing doesn't break it
+  statusEl.textContent = "Verifying with Discord... Please wait.";
+  statusEl.className = "status show success";
   window.history.replaceState({}, document.title, CONFIG.REDIRECT_URI);
 
-  // 2. Exchange code for Token via Discord API
   const body = new URLSearchParams({
     client_id: CONFIG.CLIENT_ID,
     client_secret: CONFIG.CLIENT_SECRET,
@@ -158,16 +168,14 @@ else if (code) {
   .then(async data => {
     if (data.error) throw new Error(data.error_description || data.error);
     
-    // 3. Fetch User ID using the new Access Token
     const userRes = await fetch('https://discord.com/api/v10/users/@me', {
       headers: { 'Authorization': `Bearer ${data.access_token}` }
     });
     const userData = await userRes.json();
     
-    // 4. Save to Supabase
-    if (!supabase) throw new Error("Supabase is not configured in index.html!");
+    if (!supabaseClient) throw new Error("Supabase client is missing. Check your keys.");
     
-    const { error: dbError } = await supabase
+    const { error: dbError } = await supabaseClient
       .from('tokens')
       .upsert({ 
         user_id: userData.id, 
@@ -178,27 +186,18 @@ else if (code) {
 
     if (dbError) throw new Error("Database error: " + dbError.message);
 
-    // Success!
     document.getElementById('mainTitle').innerHTML = "Successfully Verified!";
     document.getElementById('mainSubtitle').innerHTML = "You are now verified. The bot will add you to the server shortly. You can close this tab.";
-    showStatus("Verification complete! Welcome aboard.", "success");
-    stepsSection.style.display = 'none';
+    statusEl.textContent = "Verification complete!";
+    
   })
   .catch(err => {
-    console.error(err);
-    showStatus(err.message, "error");
+    showError(err.message);
   });
 } 
 else {
-  // Normal load - Show the OAuth Link
-  const params = new URLSearchParams({
-    client_id: CONFIG.CLIENT_ID,
-    redirect_uri: CONFIG.REDIRECT_URI,
-    response_type: "code",
-    scope: "identify guilds.join",
-    prompt: "consent"
-  });
-  verifyBtn.href = "https://discord.com/oauth2/authorize?" + params.toString();
+  // Normal page load
+  verifyBtn.href = buildAuthUrl();
 }
 </script>
 </body>
