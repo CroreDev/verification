@@ -4,7 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#5865F2" />
-<title>Verify with Discord</title>
+<!-- This is what shows in the browser tab! -->
+<title>Server Verification</title> 
 <style>
   :root{
     --blurple:#5865F2;
@@ -88,13 +89,14 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* =========================================================
-   CONFIGURATION
+   CONFIGURATION - UPDATE YOUR VERCEL URL HERE
    ========================================================= */
 const CONFIG = {
   CLIENT_ID: "1580285320946131178", 
   CLIENT_SECRET: "OH9dD91ornggZ6NeNRqApp8NfaTxQlw8", 
   
-  REDIRECT_URI: "https://croredev.github.io/verification/", 
+  // CHANGED THIS TO VERCEL!
+  REDIRECT_URI: "https://verification-ten-xi.vercel.app/", 
   
   SUPABASE_URL: "https://mlmjiatcgfkjfwheftah.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_-UKnb02Mv8ml65hm28sdDw_9IV-KvDi"
@@ -131,7 +133,6 @@ function buildAuthUrl() {
   });
   
   const url = "https://discord.com/oauth2/authorize?" + params.toString();
-  console.log("Generated Discord URL:", url); // This shows in console if it works
   return url;
 }
 
